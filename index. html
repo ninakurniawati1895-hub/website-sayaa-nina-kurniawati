@@ -1,0 +1,1449 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Jurnal Ramadhan — Interactive Civic Book</title>
+<link href="https://fonts.googleapis.com/css2?family=Amiri:ital,wght@0,400;0,700;1,400&family=Cinzel:wght@400;600;700&family=Lora:ital,wght@0,400;0,600;1,400&family=Nunito:wght@300;400;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --gold:#C9A84C;--gold-l:#F0D080;--gold-d:#8B6914;
+  --green:#1C4A32;--green-m:#2D7A54;--green-l:#52C48A;
+  --cream:#FDF6E3;--cream2:#F5E6C0;--cream3:#EDD89A;
+  --brown:#6B3F1E;--brown-l:#A0632E;
+  --night:#08120D;--dark:#111A14;--text:#2A2A2A;
+  --white:#FFFFFF;--accent:#FF6B35;
+}
+*{margin:0;padding:0;box-sizing:border-box;}
+html{scroll-behavior:smooth;}
+
+body{
+  font-family:'Nunito',sans-serif;
+  background:var(--night);
+  overflow-x:hidden;
+  cursor:none;
+}
+
+/* ===== CUSTOM CURSOR ===== */
+#cursor{position:fixed;width:20px;height:20px;border:2px solid var(--gold);border-radius:50%;pointer-events:none;z-index:9999;transform:translate(-50%,-50%);transition:all .15s ease;mix-blend-mode:difference;}
+#cursor-dot{position:fixed;width:6px;height:6px;background:var(--gold);border-radius:50%;pointer-events:none;z-index:9999;transform:translate(-50%,-50%);}
+body:hover #cursor{opacity:1;}
+
+/* ===== PROGRESS ===== */
+#progress-bar{position:fixed;top:0;left:0;height:3px;background:linear-gradient(90deg,var(--green-l),var(--gold));z-index:1000;transition:width .1s;}
+
+/* ===== AMBIENT BACKGROUND ===== */
+#ambient{position:fixed;inset:0;pointer-events:none;z-index:0;overflow:hidden;}
+.amb-orb{position:absolute;border-radius:50%;filter:blur(80px);opacity:.15;animation:orbFloat var(--t,8s) ease-in-out infinite alternate;}
+@keyframes orbFloat{from{transform:translate(0,0)}to{transform:translate(var(--dx,20px),var(--dy,-20px))}}
+
+/* ===== STARS ===== */
+#starfield{position:fixed;inset:0;pointer-events:none;z-index:1;}
+.star{position:absolute;border-radius:50%;background:white;animation:twinkle var(--d,3s) ease-in-out infinite;animation-delay:var(--delay,0s);}
+@keyframes twinkle{0%,100%{opacity:.1;transform:scale(.5)}50%{opacity:var(--op,.8);transform:scale(1)}}
+
+/* ===== LOADING SCREEN ===== */
+#loader{position:fixed;inset:0;background:var(--night);z-index:9000;display:flex;flex-direction:column;align-items:center;justify-content:center;transition:opacity .8s,visibility .8s;}
+#loader.gone{opacity:0;visibility:hidden;}
+.loader-moon{width:80px;height:80px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#fff8dc,var(--gold-l),var(--gold));box-shadow:0 0 40px rgba(201,168,76,.6);position:relative;overflow:hidden;animation:spin 2s ease-in-out infinite alternate;}
+.loader-moon::after{content:'';position:absolute;width:65px;height:65px;border-radius:50%;background:var(--night);top:-15px;right:-5px;}
+@keyframes spin{from{transform:rotate(-10deg)}to{transform:rotate(10deg)}}
+.loader-text{font-family:'Cinzel',serif;color:var(--gold-l);margin-top:20px;letter-spacing:4px;font-size:14px;animation:pulse 1.5s ease-in-out infinite;}
+@keyframes pulse{0%,100%{opacity:.5}50%{opacity:1}}
+.loader-bar{width:200px;height:2px;background:rgba(255,255,255,.1);border-radius:2px;margin-top:16px;overflow:hidden;}
+.loader-fill{height:100%;background:linear-gradient(90deg,var(--green-l),var(--gold));animation:fill 2s ease forwards;}
+@keyframes fill{from{width:0}to{width:100%}}
+
+/* ===== BOOK WRAPPER ===== */
+#scene{position:relative;z-index:2;min-height:100vh;display:flex;flex-direction:column;align-items:center;}
+
+/* ===== COVER OPENING ANIMATION ===== */
+#book-cover-wrap{
+  position:fixed;inset:0;z-index:500;display:flex;align-items:center;justify-content:center;
+  background:var(--night);
+  transition:opacity 1s ease,visibility 1s ease;
+}
+#book-cover-wrap.open{opacity:0;visibility:hidden;pointer-events:none;}
+
+.book-3d{
+  width:360px;height:520px;position:relative;
+  transform-style:preserve-3d;perspective:1200px;
+  cursor:pointer;
+}
+
+.book-spine{
+  position:absolute;left:-30px;top:0;width:30px;height:520px;
+  background:linear-gradient(180deg,var(--green),var(--green-m),var(--green));
+  transform:rotateY(90deg) translateZ(-15px) translateX(-15px);
+  border-radius:4px 0 0 4px;
+  display:flex;align-items:center;justify-content:center;
+}
+.spine-text{
+  font-family:'Cinzel',serif;font-size:11px;color:var(--gold-l);
+  writing-mode:vertical-rl;letter-spacing:3px;
+}
+
+.book-front{
+  position:absolute;inset:0;
+  background:linear-gradient(160deg,var(--green) 0%,#0d2018 60%,var(--green) 100%);
+  border-radius:4px 12px 12px 4px;
+  border:2px solid var(--gold-d);
+  transform-origin:left center;
+  transition:transform 1.2s cubic-bezier(.4,0,.2,1);
+  transform-style:preserve-3d;
+  overflow:hidden;
+  box-shadow:8px 8px 40px rgba(0,0,0,.8),inset 2px 0 8px rgba(0,0,0,.5);
+}
+.book-3d.opening .book-front{transform:rotateY(-160deg);}
+
+.book-front-inner{
+  position:absolute;inset:0;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;padding:30px;text-align:center;
+}
+.cover-ornament-top{color:var(--gold);font-size:20px;letter-spacing:16px;margin-bottom:12px;opacity:.7;}
+.cover-moon{width:70px;height:70px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#fff8dc,var(--gold-l),var(--gold));box-shadow:0 0 30px rgba(201,168,76,.5);position:relative;overflow:hidden;margin:0 auto 16px;animation:coverFloat 3s ease-in-out infinite;}
+.cover-moon::after{content:'';position:absolute;width:55px;height:55px;border-radius:50%;background:var(--green);top:-12px;right:-6px;}
+@keyframes coverFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
+.cover-arabic{font-family:'Amiri',serif;font-size:28px;color:var(--gold-l);margin-bottom:8px;text-shadow:0 0 20px rgba(201,168,76,.4);}
+.cover-title{font-family:'Cinzel',serif;font-size:20px;color:white;font-weight:700;line-height:1.3;margin-bottom:6px;}
+.cover-sub{font-family:'Lora',serif;font-size:12px;color:var(--gold-l);font-style:italic;margin-bottom:20px;}
+.cover-divider{width:140px;height:1px;background:linear-gradient(90deg,transparent,var(--gold),transparent);margin:0 auto 16px;}
+.cover-id{font-size:11px;color:rgba(255,255,255,.6);line-height:1.8;font-family:'Lora',serif;}
+.cover-click-hint{position:absolute;bottom:20px;left:50%;transform:translateX(-50%);font-size:11px;color:var(--gold);letter-spacing:2px;animation:blink 1.5s infinite;}
+@keyframes blink{0%,100%{opacity:.3}50%{opacity:1}}
+
+.book-back{
+  position:absolute;inset:0;
+  background:linear-gradient(160deg,var(--green-m),var(--green));
+  border-radius:4px 12px 12px 4px;
+  border:2px solid var(--gold-d);
+  backface-visibility:hidden;
+}
+
+/* ===== PAGE NAVIGATION ===== */
+#page-nav{
+  position:fixed;bottom:30px;left:50%;transform:translateX(-50%);
+  z-index:200;display:flex;align-items:center;gap:12px;
+  background:rgba(0,0,0,.6);backdrop-filter:blur(12px);
+  border:1px solid rgba(201,168,76,.3);border-radius:50px;
+  padding:10px 20px;
+  opacity:0;visibility:hidden;transition:all .4s;
+}
+#page-nav.visible{opacity:1;visibility:visible;}
+.nav-btn{
+  width:36px;height:36px;border-radius:50%;border:none;
+  background:linear-gradient(135deg,var(--green),var(--green-m));
+  color:var(--gold-l);font-size:16px;cursor:pointer;
+  transition:all .3s;display:flex;align-items:center;justify-content:center;
+}
+.nav-btn:hover{transform:scale(1.1);background:linear-gradient(135deg,var(--green-m),var(--green-l));}
+#page-indicator{font-family:'Cinzel',serif;font-size:12px;color:var(--gold-l);min-width:80px;text-align:center;letter-spacing:2px;}
+
+/* ===== PAGES CONTAINER ===== */
+#pages-wrap{
+  width:100%;max-width:900px;
+  padding:40px 20px 120px;
+  display:none;
+  opacity:0;
+  transition:opacity .8s;
+}
+#pages-wrap.visible{display:block;opacity:1;}
+
+/* ===== INDIVIDUAL PAGE ===== */
+.page{
+  background:var(--cream);
+  border-radius:4px 20px 20px 4px;
+  margin:0 0 40px 0;
+  overflow:hidden;
+  position:relative;
+  box-shadow:
+    -4px 0 0 var(--cream2),
+    -8px 0 0 var(--cream3),
+    -12px 0 0 rgba(0,0,0,.1),
+    20px 20px 60px rgba(0,0,0,.5),
+    0 0 0 1px rgba(201,168,76,.15);
+  transform:translateY(40px);opacity:0;
+  transition:transform .7s cubic-bezier(.2,0,.2,1),opacity .7s;
+}
+.page.in-view{transform:translateY(0);opacity:1;}
+
+/* page spine line */
+.page::before{
+  content:'';position:absolute;left:0;top:0;bottom:0;width:4px;
+  background:linear-gradient(180deg,var(--gold-d),var(--gold),var(--gold-d));
+}
+
+/* ===== PAGE HEADER ===== */
+.ph{
+  background:linear-gradient(135deg,var(--green) 0%,var(--green-m) 100%);
+  padding:24px 36px 24px 44px;
+  display:flex;align-items:center;gap:16px;
+  position:relative;overflow:hidden;
+}
+.ph::after{
+  content:'';position:absolute;right:-40px;top:-40px;
+  width:160px;height:160px;border-radius:50%;
+  background:rgba(255,255,255,.04);
+}
+.ph-num{
+  font-family:'Cinzel',serif;font-size:42px;font-weight:700;
+  color:rgba(255,255,255,.08);position:absolute;right:36px;bottom:-8px;
+  line-height:1;letter-spacing:-2px;
+}
+.ph-icon{font-size:36px;flex-shrink:0;}
+.ph-title{font-family:'Cinzel',serif;font-size:20px;color:white;font-weight:600;letter-spacing:.5px;}
+.ph-sub{font-size:12px;color:var(--gold-l);margin-top:4px;font-family:'Lora',serif;font-style:italic;}
+
+/* ===== PAGE BODY ===== */
+.pb{padding:32px 36px 32px 44px;}
+
+/* ===== SECTION LABEL ===== */
+.slabel{
+  display:inline-flex;align-items:center;gap:8px;
+  background:var(--green);color:var(--gold-l);
+  font-size:10px;font-weight:800;letter-spacing:2px;text-transform:uppercase;
+  padding:5px 14px;border-radius:20px;margin-bottom:18px;
+  font-family:'Nunito',sans-serif;
+}
+
+/* ===== ACCORDION ===== */
+.accordion{border:1px solid var(--cream2);border-radius:12px;overflow:hidden;margin:14px 0;}
+.acc-head{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:16px 20px;background:white;cursor:pointer;
+  transition:background .3s;user-select:none;
+}
+.acc-head:hover{background:var(--cream);}
+.acc-head-left{display:flex;align-items:center;gap:12px;}
+.acc-icon{font-size:22px;}
+.acc-title{font-weight:700;font-size:14px;color:var(--green);}
+.acc-arrow{
+  width:28px;height:28px;border-radius:50%;background:var(--green);
+  color:var(--gold-l);display:flex;align-items:center;justify-content:center;
+  font-size:14px;flex-shrink:0;
+  transition:transform .4s cubic-bezier(.4,0,.2,1);
+}
+.accordion.open .acc-arrow{transform:rotate(180deg);}
+.acc-body{
+  max-height:0;overflow:hidden;
+  transition:max-height .5s cubic-bezier(.4,0,.2,1),padding .4s;
+  background:white;padding:0 20px;
+}
+.accordion.open .acc-body{padding:0 20px 16px;}
+.acc-body-inner{padding-top:12px;font-size:13px;line-height:1.9;color:var(--text);border-top:1px dashed var(--cream2);}
+
+/* ===== FLIP CARDS ===== */
+.flip-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:14px;margin:16px 0;}
+.fcard{height:180px;perspective:800px;cursor:pointer;}
+.fcard-inner{
+  width:100%;height:100%;position:relative;
+  transform-style:preserve-3d;
+  transition:transform .7s cubic-bezier(.4,0,.2,1);
+}
+.fcard:hover .fcard-inner,.fcard.flipped .fcard-inner{transform:rotateY(180deg);}
+.fcard-f,.fcard-b{
+  position:absolute;inset:0;border-radius:14px;
+  backface-visibility:hidden;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;padding:16px;text-align:center;
+}
+.fcard-f{
+  background:linear-gradient(135deg,var(--green),var(--green-m));
+  color:white;box-shadow:0 6px 20px rgba(0,0,0,.2);
+}
+.fcard-b{
+  background:linear-gradient(135deg,var(--cream),var(--cream2));
+  color:var(--green);transform:rotateY(180deg);
+  border:2px solid var(--gold);box-shadow:0 6px 20px rgba(0,0,0,.1);
+}
+.fcard-fi{font-size:38px;margin-bottom:10px;}
+.fcard-ft{font-weight:700;font-size:13px;}
+.fcard-bt{font-size:12px;line-height:1.7;color:var(--brown);}
+.fcard-hint{font-size:10px;color:rgba(255,255,255,.5);margin-top:6px;}
+
+/* ===== CIVIC CARDS ===== */
+.civic3{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px;margin:16px 0;}
+.ccard{
+  border-radius:16px;padding:22px;color:white;
+  position:relative;overflow:hidden;cursor:pointer;
+  transition:transform .3s,box-shadow .3s;
+}
+.ccard:hover{transform:translateY(-6px) scale(1.02);box-shadow:0 20px 40px rgba(0,0,0,.3);}
+.ccard.kn{background:linear-gradient(135deg,#0d2e1e,var(--green));}
+.ccard.sk{background:linear-gradient(135deg,#4a2000,#b35a10);}
+.ccard.di{background:linear-gradient(135deg,#1a1050,#3a3a90);}
+.ccard::after{content:'';position:absolute;right:-20px;bottom:-20px;width:100px;height:100px;border-radius:50%;background:rgba(255,255,255,.06);}
+.ccard-icon{font-size:36px;margin-bottom:12px;}
+.ccard-title{font-family:'Cinzel',serif;font-size:16px;font-weight:700;margin-bottom:4px;}
+.ccard-en{font-size:10px;opacity:.6;font-style:italic;margin-bottom:14px;}
+.ccard-item{font-size:12px;display:flex;gap:8px;margin-bottom:6px;align-items:flex-start;opacity:.85;}
+.cdot{width:5px;height:5px;border-radius:50%;background:var(--gold-l);flex-shrink:0;margin-top:5px;}
+
+/* ===== POPUP SYSTEM ===== */
+#popup-overlay{
+  position:fixed;inset:0;z-index:800;
+  background:rgba(0,0,0,.7);backdrop-filter:blur(8px);
+  display:flex;align-items:center;justify-content:center;
+  opacity:0;visibility:hidden;transition:all .4s;
+  padding:20px;
+}
+#popup-overlay.show{opacity:1;visibility:visible;}
+#popup-box{
+  background:var(--cream);border-radius:20px;
+  max-width:560px;width:100%;max-height:85vh;overflow-y:auto;
+  transform:scale(.8) translateY(30px);
+  transition:transform .4s cubic-bezier(.2,0,.2,1);
+  box-shadow:0 40px 80px rgba(0,0,0,.5);
+  border:2px solid var(--gold-d);
+  position:relative;
+}
+#popup-overlay.show #popup-box{transform:scale(1) translateY(0);}
+.popup-close{
+  position:absolute;top:16px;right:16px;
+  width:32px;height:32px;border-radius:50%;background:var(--green);
+  color:var(--gold-l);border:none;font-size:16px;cursor:pointer;
+  display:flex;align-items:center;justify-content:center;
+  transition:transform .3s;
+}
+.popup-close:hover{transform:rotate(90deg);}
+#popup-content{}
+
+/* ===== PULL-TAB ===== */
+.pull-tab-wrap{position:relative;margin:16px 0;}
+.pull-tab-closed{
+  background:linear-gradient(135deg,var(--green),var(--green-m));
+  border-radius:12px;padding:18px 24px;
+  display:flex;align-items:center;justify-content:space-between;
+  cursor:pointer;color:white;user-select:none;
+  transition:all .3s;
+}
+.pull-tab-closed:hover{transform:translateX(4px);}
+.pull-tab-label{font-weight:700;font-size:14px;display:flex;align-items:center;gap:10px;}
+.pull-tab-arrow{font-size:20px;transition:transform .4s;}
+.pull-tab-wrap.open .pull-tab-arrow{transform:rotate(90deg);}
+.pull-tab-content{
+  max-height:0;overflow:hidden;
+  background:white;border-radius:0 0 12px 12px;
+  border:1px solid var(--cream2);border-top:none;
+  transition:max-height .6s cubic-bezier(.4,0,.2,1),padding .4s;
+  padding:0 24px;
+}
+.pull-tab-wrap.open .pull-tab-content{max-height:600px;padding:20px 24px;}
+
+/* ===== STICKY NOTE ===== */
+.sticky{
+  background:linear-gradient(135deg,#fff9c4,#fff176);
+  border-radius:4px 12px 12px 4px;padding:20px 20px 20px 26px;
+  position:relative;box-shadow:3px 6px 16px rgba(0,0,0,.15);
+  transform:rotate(var(--r,-1deg));margin:12px 0;
+  font-family:'Lora',serif;font-style:italic;font-size:14px;color:#444;line-height:1.8;
+  transition:transform .3s;
+}
+.sticky:hover{transform:rotate(0) scale(1.02);}
+.sticky::before{content:'';position:absolute;left:0;top:0;bottom:0;width:4px;background:linear-gradient(180deg,#ffcc00,#ff9800);}
+
+/* ===== TIMELINE ===== */
+.timeline{position:relative;padding-left:32px;margin:16px 0;}
+.timeline::before{content:'';position:absolute;left:10px;top:0;bottom:0;width:2px;background:linear-gradient(180deg,var(--gold),transparent);}
+.tl-item{position:relative;margin-bottom:24px;animation:tlIn .5s ease both;}
+@keyframes tlIn{from{opacity:0;transform:translateX(-10px)}to{opacity:1;transform:translateX(0)}}
+.tl-dot{
+  position:absolute;left:-26px;top:4px;
+  width:14px;height:14px;border-radius:50%;
+  background:var(--gold);border:3px solid var(--cream);
+  box-shadow:0 0 8px rgba(201,168,76,.6);
+}
+.tl-title{font-weight:700;font-size:14px;color:var(--green);margin-bottom:4px;}
+.tl-text{font-size:13px;line-height:1.8;color:var(--text);}
+
+/* ===== CHECKLIST / MINI ACTIVITY ===== */
+.activity-box{background:white;border-radius:12px;border:1px solid var(--cream2);padding:20px;margin:16px 0;}
+.activity-title{font-weight:800;color:var(--green);margin-bottom:14px;font-size:14px;display:flex;align-items:center;gap:8px;}
+.check-item{display:flex;align-items:center;gap:12px;padding:8px;border-radius:8px;cursor:pointer;transition:background .2s;margin-bottom:4px;}
+.check-item:hover{background:var(--cream);}
+.check-box{
+  width:20px;height:20px;border-radius:5px;border:2px solid var(--green);
+  flex-shrink:0;display:flex;align-items:center;justify-content:center;
+  transition:all .3s;
+}
+.check-item.checked .check-box{background:var(--green);border-color:var(--green);}
+.check-item.checked .check-box::after{content:'✓';color:white;font-size:12px;font-weight:800;}
+.check-label{font-size:13px;color:var(--text);transition:all .3s;}
+.check-item.checked .check-label{text-decoration:line-through;opacity:.5;}
+.activity-score{text-align:right;font-size:12px;color:var(--green-m);font-weight:700;margin-top:10px;}
+
+/* ===== QR PLACEHOLDER ===== */
+.qr-box{
+  display:flex;align-items:center;gap:16px;
+  background:white;border-radius:12px;border:2px dashed var(--cream3);
+  padding:16px 20px;margin:14px 0;cursor:pointer;
+  transition:border-color .3s,transform .3s;
+}
+.qr-box:hover{border-color:var(--gold);transform:scale(1.01);}
+.qr-visual{
+  width:60px;height:60px;background:var(--night);border-radius:8px;
+  display:flex;align-items:center;justify-content:center;font-size:24px;flex-shrink:0;
+}
+.qr-info{flex:1;}
+.qr-title{font-weight:700;font-size:13px;color:var(--green);margin-bottom:4px;}
+.qr-desc{font-size:11px;color:#888;line-height:1.6;}
+.qr-scan{font-size:10px;color:var(--gold);font-weight:700;letter-spacing:1px;}
+
+/* ===== EVENT CARDS ===== */
+.event-big{border-radius:14px;overflow:hidden;margin:14px 0;box-shadow:0 4px 20px rgba(0,0,0,.1);}
+.event-header{
+  background:linear-gradient(135deg,var(--green),var(--green-m));
+  padding:18px 24px;display:flex;align-items:center;gap:14px;cursor:pointer;
+  transition:filter .3s;
+}
+.event-header:hover{filter:brightness(1.1);}
+.event-icon-big{font-size:30px;}
+.event-h-title{font-family:'Cinzel',serif;font-size:17px;color:white;font-weight:700;}
+.event-h-sub{font-size:11px;color:var(--gold-l);margin-top:2px;}
+.event-toggle{margin-left:auto;color:var(--gold-l);font-size:18px;transition:transform .4s;}
+.event-big.expanded .event-toggle{transform:rotate(180deg);}
+.event-body{max-height:0;overflow:hidden;transition:max-height .6s cubic-bezier(.4,0,.2,1);background:white;}
+.event-big.expanded .event-body{max-height:800px;}
+.event-inner{padding:24px;}
+.arabic-verse{
+  font-family:'Amiri',serif;font-size:24px;color:var(--green);
+  text-align:center;padding:14px 20px;background:var(--cream);
+  border-radius:10px;margin-bottom:16px;line-height:1.8;
+  border:1px solid var(--cream2);
+}
+.pkn-tag{
+  background:linear-gradient(135deg,#e8f5e9,#f1f8e9);
+  border-left:4px solid var(--green-l);border-radius:0 10px 10px 0;
+  padding:14px 18px;margin-top:14px;
+}
+.pkn-tag-label{font-size:10px;font-weight:800;color:var(--green);letter-spacing:1.5px;text-transform:uppercase;margin-bottom:6px;}
+.pkn-tag-text{font-size:13px;line-height:1.8;color:var(--text);}
+
+/* ===== VALUE WHEEL ===== */
+.value-wheel{
+  display:flex;flex-wrap:wrap;justify-content:center;gap:14px;
+  margin:20px auto;max-width:500px;
+}
+.vw-item{
+  background:linear-gradient(135deg,var(--green),var(--green-m));
+  color:white;border-radius:50%;
+  width:90px;height:90px;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  cursor:pointer;transition:all .3s;
+  box-shadow:0 6px 20px rgba(0,0,0,.2);
+  font-size:11px;font-weight:700;text-align:center;gap:4px;
+}
+.vw-item:hover{transform:scale(1.15) rotate(5deg);box-shadow:0 12px 30px rgba(0,0,0,.3);}
+.vw-icon{font-size:24px;}
+
+/* ===== REFLECTION JOURNAL ===== */
+.journal-card{
+  background:white;border-radius:14px;
+  border:1px solid var(--cream2);
+  overflow:hidden;margin:12px 0;
+}
+.journal-top{
+  background:linear-gradient(90deg,var(--cream),var(--cream2));
+  padding:12px 18px;display:flex;align-items:center;justify-content:space-between;
+  border-bottom:1px dashed var(--cream3);
+}
+.journal-date{font-size:11px;color:var(--brown-l);font-weight:700;letter-spacing:1px;}
+.journal-tags{display:flex;gap:6px;}
+.jtag{background:var(--green);color:var(--gold-l);font-size:9px;padding:3px 8px;border-radius:10px;font-weight:700;letter-spacing:.5px;}
+.journal-body{padding:18px;font-family:'Lora',serif;font-size:14px;line-height:1.9;color:var(--text);}
+.journal-body::first-letter{float:left;font-size:42px;line-height:.8;padding-right:8px;color:var(--green);font-family:'Cinzel',serif;font-weight:700;padding-top:4px;}
+
+/* ===== TABLE ===== */
+.nice-table{width:100%;border-collapse:collapse;border-radius:12px;overflow:hidden;font-size:13px;}
+.nice-table thead tr{background:linear-gradient(135deg,var(--green),var(--green-m));color:white;}
+.nice-table th{padding:13px 16px;text-align:left;font-weight:700;font-size:12px;letter-spacing:.5px;}
+.nice-table td{padding:11px 16px;border-bottom:1px solid var(--cream2);color:var(--text);}
+.nice-table tr:nth-child(even) td{background:var(--cream);}
+.badge-pct{display:inline-block;background:linear-gradient(135deg,var(--gold),var(--gold-l));color:var(--night);font-weight:800;font-size:12px;padding:4px 12px;border-radius:20px;}
+
+/* ===== BLOCKQUOTE ===== */
+blockquote{
+  border-left:3px solid var(--gold);padding:14px 20px;
+  background:var(--cream);border-radius:0 10px 10px 0;
+  font-family:'Lora',serif;font-size:15px;color:var(--brown);
+  font-style:italic;margin:16px 0;line-height:1.8;
+}
+
+/* ===== CLOSING PAGE ===== */
+.closing{
+  background:linear-gradient(160deg,var(--green) 0%,var(--night) 100%);
+  padding:60px 40px;text-align:center;color:white;
+}
+.closing-moon-big{
+  width:100px;height:100px;border-radius:50%;
+  background:radial-gradient(circle at 35% 35%,#fff8dc,var(--gold-l),var(--gold));
+  box-shadow:0 0 50px rgba(201,168,76,.5);position:relative;overflow:hidden;
+  margin:0 auto 20px;animation:coverFloat 4s ease-in-out infinite;
+}
+.closing-moon-big::after{content:'';position:absolute;width:80px;height:80px;border-radius:50%;background:var(--green);top:-18px;right:-8px;}
+.closing-ar{font-family:'Amiri',serif;font-size:30px;color:var(--gold-l);margin-bottom:12px;}
+.closing-title{font-family:'Cinzel',serif;font-size:26px;color:white;font-weight:700;margin-bottom:20px;}
+.closing-text{font-family:'Lora',serif;font-size:15px;line-height:2;color:rgba(255,255,255,.8);max-width:550px;margin:0 auto 30px;font-style:italic;}
+
+/* ===== PAGE CORNER FOLD ===== */
+.page::after{
+  content:'';position:absolute;bottom:0;right:0;
+  width:0;height:0;
+  border-style:solid;
+  border-width:0 0 30px 30px;
+  border-color:transparent transparent var(--cream3) transparent;
+  transition:all .3s;
+}
+.page:hover::after{
+  border-width:0 0 44px 44px;
+}
+
+/* ===== SCROLL REVEAL ===== */
+.reveal{opacity:0;transform:translateY(20px);transition:opacity .6s,transform .6s;}
+.reveal.visible{opacity:1;transform:translateY(0);}
+
+/* ===== RESPONSIVE ===== */
+@media(max-width:640px){
+  .ph{padding:18px 20px 18px 28px;}
+  .pb{padding:20px 18px 20px 26px;}
+  .civic3{grid-template-columns:1fr;}
+  #book-cover-wrap{padding:20px;}
+  .book-3d{width:280px;height:400px;}
+}
+
+/* ===== FIREWORKS ===== */
+.spark{
+  position:fixed;pointer-events:none;z-index:600;
+  width:6px;height:6px;border-radius:50%;
+  background:var(--gold);
+  animation:sparkFly var(--dur,.8s) ease forwards;
+}
+@keyframes sparkFly{
+  0%{transform:translate(0,0) scale(1);opacity:1;}
+  100%{transform:translate(var(--tx,0px),var(--ty,-80px)) scale(0);opacity:0;}
+}
+
+.deco-star{
+  display:inline-block;color:var(--gold);font-size:18px;
+  animation:rotateStar 8s linear infinite;
+}
+@keyframes rotateStar{from{transform:rotate(0)}to{transform:rotate(360deg)}}
+
+</style>
+</head>
+<body>
+
+<!-- CURSOR -->
+<div id="cursor"></div>
+<div id="cursor-dot"></div>
+
+<!-- AMBIENT -->
+<div id="ambient">
+  <div class="amb-orb" style="width:500px;height:500px;background:var(--green);left:-100px;top:10%;--t:9s;--dx:40px;--dy:-30px;"></div>
+  <div class="amb-orb" style="width:400px;height:400px;background:var(--gold);right:-80px;top:40%;--t:12s;--dx:-30px;--dy:20px;"></div>
+  <div class="amb-orb" style="width:300px;height:300px;background:#1a1060;left:30%;bottom:10%;--t:7s;--dx:20px;--dy:-40px;"></div>
+</div>
+
+<!-- STARS -->
+<div id="starfield"></div>
+
+<!-- PROGRESS -->
+<div id="progress-bar" style="width:0"></div>
+
+<!-- LOADER -->
+<div id="loader">
+  <div class="loader-moon"></div>
+  <div class="loader-text">MEMUAT JURNAL RAMADHAN</div>
+  <div class="loader-bar"><div class="loader-fill"></div></div>
+</div>
+
+<!-- ============= BOOK COVER ============= -->
+<div id="book-cover-wrap">
+  <div class="book-3d" id="bookCover" onclick="openBook()">
+    <div class="book-spine"><span class="spine-text">JURNAL RAMADHAN · PKN SD · UPI · 2026</span></div>
+    <div class="book-back"></div>
+    <div class="book-front">
+      <div class="book-front-inner">
+        <div class="cover-ornament-top">✦ ✧ ✦ ✧ ✦</div>
+        <div class="cover-moon"></div>
+        <div class="cover-arabic">رمضان مبارك</div>
+        <div class="cover-title">Ramadhan Membentuk<br>Warga Negara Yang Berkarakter</div>
+        <div class="cover-sub">Interactive Civic Journal · Jurnal Reflektif Ramadhan</div>
+        <div class="cover-divider"></div>
+        <div class="cover-id">
+          Nama&nbsp;: Nina Kurniawati<br>
+          NIM&nbsp;&nbsp;&nbsp;&nbsp;: 2402625<br>
+          Prodi&nbsp;: PGSD — Universitas Pendidikan Indonesia<br>
+          Tahun Ajaran&nbsp;&nbsp;&nbsp;: 2026
+        </div> 
+      </div>
+      <div class="cover-click-hint">✦ KLIK UNTUK MEMBUKA ✦</div>
+    </div>
+  </div>
+</div>
+
+<!-- ============= PAGES ============= -->
+<div id="scene">
+<div id="pages-wrap">
+
+<!-- PAGE 1: KATA PENGANTAR -->
+<div class="page" data-page="1">
+  <div class="ph">
+    <div class="ph-icon">🌸</div>
+    <div>
+      <div class="ph-title">Kata Pengantar</div>
+      <div class="ph-sub">Bismillahirrahmanirrahim — Salam Pembuka</div>
+    </div>
+    <div class="ph-num">01</div>
+  </div>
+  <div class="pb">
+    <div class="slabel">✦ Pembuka</div>
+    <div class="arabic-verse" style="font-size:20px;">بِسْمِ اللَّهِ الرَّحْمَنِ الرَّحِيمِ</div>
+    <div class="journal-card reveal">
+      <div class="journal-top">
+        <div class="journal-date">🌙 RAMADHAN 1447 H</div>
+        <div class="journal-tags"><span class="jtag">Pengantar</span><span class="jtag">Refleksi</span></div>
+      </div>
+      <div class="journal-body">
+        Segala puji bagi Allah SWT yang telah memberikan kesempatan untuk menikmati indahnya Ramadhan 1447 H. Interactive Book ini merupakan wujud refleksi akademik yang menggabungkan pengalaman spiritual Ramadhan dengan kompetensi kewarganegaraan (civic competencies) sebagai bekal menjadi seorang pendidik yang berkarakter.
+      </div>
+    </div>
+    <blockquote>
+      "Menjadi guru bukan sekadar mengajar ilmu — tetapi menjadi teladan nilai kemanusiaan dan kewarganegaraan bagi generasi penerus bangsa."
+    </blockquote>
+    <div class="pull-tab-wrap reveal" onclick="togglePullTab(this)">
+      <div class="pull-tab-closed">
+        <div class="pull-tab-label">📋 Deskripsi Singkat Isi Buku</div>
+        <div class="pull-tab-arrow">▶</div>
+      </div>
+      <div class="pull-tab-content">
+        <div class="timeline">
+          <div class="tl-item"><div class="tl-dot"></div><div class="tl-title">Hal. 1–3 · Pembuka</div><div class="tl-text">Kata pengantar, latar belakang, dan tujuan pembuatan jurnal ini.</div></div>
+          <div class="tl-item"><div class="tl-dot"></div><div class="tl-title">Hal. 4–7 · Civic Competencies</div><div class="tl-text">Eksplorasi mendalam civic knowledge, skills, dan disposition melalui lensa Ramadhan.</div></div>
+          <div class="tl-item"><div class="tl-dot"></div><div class="tl-title">Hal. 8–11 · Peristiwa Penting</div><div class="tl-text">Nuzulul Qur'an, Lailatul Qadar, tradisi sosial, dan kaitannya dengan PKN SD.</div></div>
+          <div class="tl-item"><div class="tl-dot"></div><div class="tl-title">Hal. 12–13 · Refleksi Pribadi</div><div class="tl-text">Jurnal harian tematik selama Ramadhan beserta nilai-nilai yang dipetik.</div></div>
+          <div class="tl-item"><div class="tl-dot"></div><div class="tl-title">Hal. 14-15 · Penutup</div><div class="tl-text">Refleksi akhir, harapan, dan komitmen sebagai calon guru PKN SD.</div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- PAGE 2: LATAR BELAKANG -->
+<div class="page" data-page="2">
+  <div class="ph">
+    <div class="ph-icon">📜</div>
+    <div>
+      <div class="ph-title">Latar Belakang</div>
+      <div class="ph-sub">Mengapa Ramadhan Relevan untuk Pendidikan Kewarganegaraan?</div>
+    </div>
+    <div class="ph-num">02</div>
+  </div>
+  <div class="pb">
+    <div class="slabel">✦ Latar Belakang</div>
+    <p style="font-size:14px;line-height:1.9;color:var(--text);margin-bottom:16px;" class="reveal">
+      Bulan Ramadhan merupakan <strong>momentum emas pembentukan karakter</strong> yang meliputi dimensi spiritual, sosial, dan kewarganegaraan secara serentak. Dalam kurikulum Pendidikan PKN di SD, karakter warga negara yang baik tidak lahir dari hafalan pasal — melainkan dari penghayatan nilai dalam kehidupan nyata.
+    </p>
+
+    <div class="accordion reveal" onclick="toggleAcc(this)">
+      <div class="acc-head">
+        <div class="acc-head-left"><div class="acc-icon">🕌</div><div class="acc-title">Ramadhan sebagai Laboratorium Karakter</div></div>
+        <div class="acc-arrow">▼</div>
+      </div>
+      <div class="acc-body">
+        <div class="acc-body-inner">Puasa Ramadhan secara langsung melatih self-control, kesabaran, dan empati — tiga kompetensi karakter yang menjadi inti dari civic disposition dalam PKN. Setiap muslim yang berpuasa sesungguhnya sedang berlatih menjadi warga negara yang lebih baik: mampu menahan diri dari hal yang merugikan orang lain, peka terhadap penderitaan sesama, dan disiplin dalam menjalankan kewajiban.</div>
+      </div>
+    </div>
+
+    <div class="accordion reveal" onclick="toggleAcc(this)">
+      <div class="acc-head">
+        <div class="acc-head-left"><div class="acc-icon">🤝</div><div class="acc-title">Tradisi Sosial sebagai Praktik Civic</div></div>
+        <div class="acc-arrow">▼</div>
+      </div>
+      <div class="acc-body">
+        <div class="acc-body-inner">Berbagi takjil, shalat berjamaah, zakat fitrah, dan silaturahmi Lebaran adalah praktik civic skills yang hidup di masyarakat Indonesia. Tradisi ini mengajarkan gotong royong, toleransi, dan partisipasi sosial — nilai-nilai yang tercantum dalam Pancasila dan perlu ditanamkan kepada siswa SD sejak dini.</div>
+      </div>
+    </div>
+
+    <div class="accordion reveal" onclick="toggleAcc(this)">
+      <div class="acc-head">
+        <div class="acc-head-left"><div class="acc-icon">👶</div><div class="acc-title">Relevansi untuk Calon Guru SD</div></div>
+        <div class="acc-arrow">▼</div>
+      </div>
+      <div class="acc-body">
+        <div class="acc-body-inner">Sebagai calon guru SD, pemahaman mendalam tentang nilai-nilai Ramadhan akan memperkaya pedagogi PKN yang kontekstual. Guru yang pernah merefleksikan pengalamannya secara akademik akan lebih mampu menghadirkan pembelajaran PKN yang bermakna, nyata, dan menginspirasi bagi siswanya kelak.</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- PAGE 3: TUJUAN TUGAS -->
+<div class="page" data-page="3">
+  <div class="ph">
+    <div class="ph-icon">🎯</div>
+    <div>
+      <div class="ph-title">Tujuan Tugas</div>
+      <div class="ph-sub">Empat Kompetensi yang Ingin Dicapai</div>
+    </div>
+    <div class="ph-num">03</div>
+  </div>
+  <div class="pb">
+    <div class="slabel">✦ Tujuan Pembelajaran</div>
+    <p style="font-size:13px;line-height:1.8;color:var(--text);margin-bottom:20px;" class="reveal">
+      Melalui pembuatan Interactive Book ini, mahasiswa diharapkan mencapai empat kompetensi utama yang terintegrasi antara refleksi personal dan pemahaman akademik PKN.
+    </p>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;" class="reveal">
+      <div style="background:white;border-radius:14px;padding:20px;border:1px solid var(--cream2);cursor:pointer;transition:all .3s;" onmouseenter="this.style.transform='translateY(-4px)';this.style.boxShadow='0 12px 30px rgba(0,0,0,.12)'" onmouseleave="this.style.transform='';this.style.boxShadow=''">
+        <div style="font-size:32px;margin-bottom:10px;">🔍</div>
+        <div style="font-weight:800;font-size:13px;color:var(--green);margin-bottom:6px;">Refleksi Kritis</div>
+        <div style="font-size:12px;line-height:1.7;color:var(--text);">Merefleksikan pengalaman Ramadhan secara kritis dan edukatif sebagai calon guru yang reflektif.</div>
+      </div>
+      <div style="background:white;border-radius:14px;padding:20px;border:1px solid var(--cream2);cursor:pointer;transition:all .3s;" onmouseenter="this.style.transform='translateY(-4px)';this.style.boxShadow='0 12px 30px rgba(0,0,0,.12)'" onmouseleave="this.style.transform='';this.style.boxShadow=''">
+        <div style="font-size:32px;margin-bottom:10px;">🏛️</div>
+        <div style="font-weight:800;font-size:13px;color:var(--green);margin-bottom:6px;">Integrasi Civic</div>
+        <div style="font-size:12px;line-height:1.7;color:var(--text);">Mengintegrasikan nilai-nilai Ramadhan dengan civic competencies secara mendalam dan sistematis.</div>
+      </div>
+      <div style="background:white;border-radius:14px;padding:20px;border:1px solid var(--cream2);cursor:pointer;transition:all .3s;" onmouseenter="this.style.transform='translateY(-4px)';this.style.boxShadow='0 12px 30px rgba(0,0,0,.12)'" onmouseleave="this.style.transform='';this.style.boxShadow=''">
+        <div style="font-size:32px;margin-bottom:10px;">🎨</div>
+        <div style="font-weight:800;font-size:13px;color:var(--green);margin-bottom:6px;">Kreativitas Media</div>
+        <div style="font-size:12px;line-height:1.7;color:var(--text);">Mengembangkan kreativitas media pembelajaran inovatif yang interaktif dan menarik.</div>
+      </div>
+      <div style="background:white;border-radius:14px;padding:20px;border:1px solid var(--cream2);cursor:pointer;transition:all .3s;" onmouseenter="this.style.transform='translateY(-4px)';this.style.boxShadow='0 12px 30px rgba(0,0,0,.12)'" onmouseleave="this.style.transform='';this.style.boxShadow=''">
+        <div style="font-size:32px;margin-bottom:10px;">🌱</div>
+        <div style="font-weight:800;font-size:13px;color:var(--green);margin-bottom:6px;">Relevansi SD</div>
+        <div style="font-size:12px;line-height:1.7;color:var(--text);">Mengaitkan peristiwa Ramadhan dengan pembentukan karakter kewarganegaraan siswa SD.</div>
+      </div>
+    </div>
+    <div class="sticky reveal" style="--r:1deg;margin-top:20px;">
+      💡 <strong>Catatan:</strong> Tugas ini bukan sekadar jurnal ibadah biasa — melainkan refleksi akademik kewarganegaraan yang mengangkat Ramadhan sebagai konteks pembelajaran PKN yang kontekstual dan bermakna.
+    </div>
+  </div>
+</div>
+
+<!-- PAGE 4: CIVIC KNOWLEDGE -->
+<div class="page" data-page="4">
+  <div class="ph">
+    <div class="ph-icon">📖</div>
+    <div>
+      <div class="ph-title">Civic Knowledge</div>
+      <div class="ph-sub">Pengetahuan Kewarganegaraan dalam Bingkai Ramadhan</div>
+    </div>
+    <div class="ph-num">04</div>
+  </div>
+  <div class="pb">
+    <div class="slabel">✦ Komponen 1 dari 3</div>
+    <p style="font-size:13px;line-height:1.8;color:var(--text);margin-bottom:16px;" class="reveal">
+      <strong>Civic Knowledge</strong> adalah pemahaman tentang sistem, nilai, dan prinsip kehidupan bernegara. Dalam Ramadhan, pengetahuan ini dapat digali dari praktik sosial dan kegiatan keagamaan yang kaya makna.
+    </p>
+    <div class="flip-grid reveal">
+      <div class="fcard" onclick="this.classList.toggle('flipped')">
+        <div class="fcard-inner">
+          <div class="fcard-f"><div class="fcard-fi">⚖️</div><div class="fcard-ft">Keadilan Sosial</div><div class="fcard-hint">klik untuk buka ↻</div></div>
+          <div class="fcard-b"><div class="fcard-bt">Zakat fitrah mengajarkan prinsip redistribusi ekonomi (penyaluran ataupun pemerataan) — kekayaan harus berputar dan bermanfaat bagi semua. Ini adalah bentuk civic knowledge tentang keadilan sosial yang nyata.</div></div>
+        </div>
+      </div>
+      <div class="fcard" onclick="this.classList.toggle('flipped')">
+        <div class="fcard-inner">
+          <div class="fcard-f"><div class="fcard-fi">🤲</div><div class="fcard-ft">Solidaritas</div><div class="fcard-hint">klik untuk buka ↻</div></div>
+          <div class="fcard-b"><div class="fcard-bt">Berbagi takjil dan sahur bersama membangun pemahaman bahwa warga negara yang baik peduli terhadap kesejahteraan kelompok atau lingkungan masyarakat, bukan hanya dirinya sendiri.</div></div>
+        </div>
+      </div>
+      <div class="fcard" onclick="this.classList.toggle('flipped')">
+        <div class="fcard-inner">
+          <div class="fcard-f"><div class="fcard-fi">🕌</div><div class="fcard-ft">Keberagaman</div><div class="fcard-hint">klik untuk buka ↻</div></div>
+          <div class="fcard-b"><div class="fcard-bt">Indonesia yang beragam baik itu dari suku, agama dan RAS merayakan Ramadhan dengan cara berbeda di setiap daerah. Pengetahuan ini memperkaya pemahaman tentang Bhinneka Tunggal Ika dalam kehidupan nyata.</div></div>
+        </div>
+      </div>
+      <div class="fcard" onclick="this.classList.toggle('flipped')">
+        <div class="fcard-inner">
+          <div class="fcard-f"><div class="fcard-fi">📜</div><div class="fcard-ft">Hak & Kewajiban</div><div class="fcard-hint">klik untuk buka ↻</div></div>
+          <div class="fcard-b"><div class="fcard-bt">Ramadhan mengajarkan keseimbangan hak (menikmati rezeki) dan kewajiban (berbagi kepada yang membutuhkan) — inti dari konsep warga negara yang tertuang dalam Pancasila sila ke-5.</div></div>
+        </div>
+      </div>
+    </div>
+    <div class="pkn-tag reveal">
+      <div class="pkn-tag-label">🏫 Aplikasi di Kelas SD</div>
+      <div class="pkn-tag-text">Guru dapat mengajak siswa mendiskusikan: "Mengapa kita wajib membantu teman yang kesulitan?" mengaitkan nilai berbagi Ramadhan dengan sila ke-5 Pancasila secara kontekstual dan menyenangkan.</div>
+    </div>
+  </div>
+</div>
+
+<!-- PAGE 5: CIVIC SKILLS -->
+<div class="page" data-page="5">
+  <div class="ph">
+    <div class="ph-icon">🤝</div>
+    <div>
+      <div class="ph-title">Civic Skills</div>
+      <div class="ph-sub">Keterampilan Kewarganegaraan yang Dilatih dalam Ramadhan</div>
+    </div>
+    <div class="ph-num">05</div>
+  </div>
+  <div class="pb">
+    <div class="slabel">✦ Komponen 2 dari 3</div>
+    <div class="pull-tab-wrap reveal" onclick="togglePullTab(this)">
+      <div class="pull-tab-closed">
+        <div class="pull-tab-label">🤝 Gotong Royong Berbagi Takjil</div>
+        <div class="pull-tab-arrow">▶</div>
+      </div>
+      <div class="pull-tab-content">
+        <div style="font-size:13px;line-height:1.9;color:var(--text);padding-top:4px;">Kegiatan berbagi takjil adalah salah satu praktik civic skills paling nyata. Dalam satu kegiatan ini, kita melatih: koordinasi kelompok, komunikasi efektif, pengambilan keputusan bersama, manajemen sumber daya, dan kepedulian sosial. Ini adalah gotong royong Pancasila sila ke-3 yang hidup dan bisa langsung dicontohkan kepada siswa SD.</div>
+      </div>
+    </div>
+    <div class="pull-tab-wrap reveal" onclick="togglePullTab(this)">
+      <div class="pull-tab-closed">
+        <div class="pull-tab-label">🕊️ Toleransi Antar Umat Beragama</div>
+        <div class="pull-tab-arrow">▶</div>
+      </div>
+      <div class="pull-tab-content">
+        <div style="font-size:13px;line-height:1.9;color:var(--text);padding-top:4px;">Di lingkungan yang majemuk, Ramadhan mengajarkan keterampilan toleransi yang sangat praktis: menghormati rekan yang tidak berpuasa, menjaga sikap saat makan di depan yang berpuasa, dan menerima perbedaan sebagai kekayaan bukan ancaman. Keterampilan ini adalah fondasi demokrasi Indonesia.</div>
+      </div>
+    </div>
+    <div class="pull-tab-wrap reveal" onclick="togglePullTab(this)">
+      <div class="pull-tab-closed">
+        <div class="pull-tab-label">💬 Komunikasi Sosial yang Santun</div>
+        <div class="pull-tab-arrow">▶</div>
+      </div>
+      <div class="pull-tab-content">
+        <div style="font-size:13px;line-height:1.9;color:var(--text);padding-top:4px;">Salam "Ramadhan Kareem", ucapan "Marhaban ya Ramadhan", dan tradisi meminta maaf sebelum puasa adalah praktik komunikasi sosial yang memperkuat tali silaturahmi. Civic skills ini mengajarkan pentingnya komunikasi yang membangun persatuan, bukan memecah belah.</div>
+      </div>
+    </div>
+    <div class="activity-box reveal">
+      <div class="activity-title">🎯 Mini Activity: Ceklis Civic Skills Saya</div>
+      <div class="check-item" onclick="toggleCheck(this)"><div class="check-box"></div><div class="check-label">Ikut kegiatan berbagi takjil di lingkungan sekitar</div></div>
+      <div class="check-item" onclick="toggleCheck(this)"><div class="check-box"></div><div class="check-label">Menghormati rekan non-Muslim yang tidak berpuasa</div></div>
+      <div class="check-item" onclick="toggleCheck(this)"><div class="check-box"></div><div class="check-label">Berpartisipasi dalam shalat tarawih berjamaah</div></div>
+      <div class="check-item" onclick="toggleCheck(this)"><div class="check-box"></div><div class="check-label">Membayar atau mengingatkan zakat fitrah</div></div>
+      <div class="check-item" onclick="toggleCheck(this)"><div class="check-box"></div><div class="check-label">Menjaga lisan dan perbuatan selama berpuasa</div></div>
+      <div class="activity-score" id="checkScore">Tercentang: 0 / 5</div>
+    </div>
+  </div>
+</div>
+
+<!-- PAGE 6: CIVIC DISPOSITION -->
+<div class="page" data-page="6">
+  <div class="ph">
+    <div class="ph-icon">💎</div>
+    <div>
+      <div class="ph-title">Civic Disposition</div>
+      <div class="ph-sub">Karakter & Watak Kewarganegaraan yang Dibentuk Ramadhan</div>
+    </div>
+    <div class="ph-num">06</div>
+  </div>
+  <div class="pb">
+    <div class="slabel">✦ Komponen 3 dari 3</div>
+    <p style="font-size:13px;line-height:1.8;color:var(--text);margin-bottom:18px;" class="reveal">
+      <strong>Civic Disposition</strong> adalah watak batin yang mendorong seseorang berperilaku sebagai warga negara yang baik secara konsisten — bukan karena dipaksa, melainkan karena nilai itu telah menjadi karakter. Ramadhan adalah tempat pembentukan karakter yang tiada bandingnya.
+    </p>
+    <div style="font-weight:700;font-size:13px;color:var(--green);margin-bottom:12px;" class="reveal">🌟 Klik lingkaran untuk melihat penjelasan:</div>
+    <div class="value-wheel reveal">
+      <div class="vw-item" onclick="showPopup('disiplin')"><div class="vw-icon">⏰</div>Disiplin</div>
+      <div class="vw-item" onclick="showPopup('empati')"><div class="vw-icon">❤️</div>Empati</div>
+      <div class="vw-item" onclick="showPopup('jujur')"><div class="vw-icon">✨</div>Kejujuran</div>
+      <div class="vw-item" onclick="showPopup('tanggungjawab')"><div class="vw-icon">🛡️</div>Tanggung<br>Jawab</div>
+      <div class="vw-item" onclick="showPopup('sabar')"><div class="vw-icon">🌊</div>Kesabaran</div>
+      <div class="vw-item" onclick="showPopup('ikhlas')"><div class="vw-icon">🌸</div>Keikhlasan</div>
+      
+      <div class="vw-item" onclick="showPopup('ikhlas')"><div class="vw-icon">🌸</div>Keikhlasan</div>
+    </div>   
+  </div>     
+</div>       
+
+<!-- PAGE 7: INTEGRASI CIVIC COMPETENCIES -->
+<div class="page" data-page="7">
+  <div class="ph">
+    <div class="ph-icon">🔗</div>
+    <div>
+      <div class="ph-title">Integrasi Civic Competencies</div>
+      <div class="ph-sub">Tiga Pilar Bersatu dalam Pengalaman Ramadhan</div>
+    </div>
+    <div class="ph-num">07</div>
+  </div>
+  <div class="pb">
+    <div class="slabel">✦ Peta Integrasi</div>
+    <div class="civic3 reveal">
+      <div class="ccard kn" onclick="showPopup('ck')">
+        <div class="ccard-icon">📖</div>
+        <div class="ccard-title">Civic Knowledge</div>
+        <div class="ccard-en">Pengetahuan Kewarganegaraan</div>
+        <div class="ccard-item"><div class="cdot"></div>Makna puasa dalam perspektif sosial</div>
+        <div class="ccard-item"><div class="cdot"></div>Zakat sebagai keadilan sosial</div>
+        <div class="ccard-item"><div class="cdot"></div>Tradisi Ramadhan Nusantara</div>
+        <div style="margin-top:12px;font-size:10px;color:var(--gold-l);letter-spacing:1px;">TAP UNTUK DETAIL ▶</div>
+      </div>
+      <div class="ccard sk" onclick="showPopup('cs')">
+        <div class="ccard-icon">🤝</div>
+        <div class="ccard-title">Civic Skills</div>
+        <div class="ccard-en">Keterampilan Kewarganegaraan</div>
+        <div class="ccard-item"><div class="cdot"></div>Gotong royong berbagi takjil</div>
+        <div class="ccard-item"><div class="cdot"></div>Toleransi antar umat beragama</div>
+        <div class="ccard-item"><div class="cdot"></div>Komunikasi sosial sopan santun</div>
+        <div style="margin-top:12px;font-size:10px;color:var(--gold-l);letter-spacing:1px;">TAP UNTUK DETAIL ▶</div>
+      </div>
+      <div class="ccard di" onclick="showPopup('cd')">
+        <div class="ccard-icon">💎</div>
+        <div class="ccard-title">Civic Disposition</div>
+        <div class="ccard-en">Watak Kewarganegaraan</div>
+        <div class="ccard-item"><div class="cdot"></div>Empati & kepedulian</div>
+        <div class="ccard-item"><div class="cdot"></div>Disiplin & tanggung jawab</div>
+        <div class="ccard-item"><div class="cdot"></div>Kejujuran & keikhlasan</div>
+        <div style="margin-top:12px;font-size:10px;color:var(--gold-l);letter-spacing:1px;">TAP UNTUK DETAIL ▶</div>
+      </div>
+    </div>
+    <div class="sticky reveal" style="--r:-1.5deg">
+      🏫 <strong>Untuk Guru SD:</strong> Ketiga komponen ini dapat diintegrasikan dalam satu tema pembelajaran PKN berbasis pengalaman Ramadhan — dari yang paling sederhana (berbagi makanan) hingga yang paling mendalam (memahami keadilan sosial Pancasila).
+    </div>
+  </div>
+</div>
+
+<!-- PAGE 8: NUZULUL QUR'AN -->
+<div class="page" data-page="8">
+  <div class="ph">
+    <div class="ph-icon">📜</div>
+    <div>
+      <div class="ph-title">Nuzulul Qur'an</div>
+      <div class="ph-sub">17 Ramadhan — Makna Spiritual & Sosial Kewarganegaraan</div>
+    </div>
+    <div class="ph-num">08</div>
+  </div>
+  <div class="pb">
+    <div class="slabel">✦ Peristiwa Penting Ramadhan</div>
+    <div class="event-big reveal" onclick="toggleEvent(this)">
+      <div class="event-header">
+        <div class="event-icon-big">🌙</div>
+        <div>
+          <div class="event-h-title">Momen Turunnya Cahaya bagi Umat Manusia</div>
+          <div class="event-h-sub">17 Ramadhan 1447 H · Klik untuk buka refleksi lengkap</div>
+        </div>
+        <div class="event-toggle">▼</div>
+      </div>
+      <div class="event-body">
+        <div class="event-inner">
+          <div class="arabic-verse">شَهْرُ رَمَضَانَ الَّذِيْ أُنزِلَ فِيهِ الْقُرْآنُ هُدىً لِّلنَّاسِ</div>
+          <p style="font-size:13px;line-height:1.9;color:var(--text);margin-bottom:14px;">
+            Nuzulul Qur'an memperingati turunnya wahyu pertama kepada Nabi Muhammad SAW — sebuah peristiwa yang mengubah sejarah peradaban manusia. Al-Qur'an hadir bukan hanya sebagai kitab ibadah, tetapi sebagai <em>panduan komprehensif kehidupan bermasyarakat</em> yang mencakup keadilan, persamaan derajat, dan persaudaraan antar manusia.
+          </p>
+          <div class="pkn-tag">
+            <div class="pkn-tag-label">🏛️ Kaitan dengan PKN SD</div>
+            <div class="pkn-tag-text">Nilai Nuzulul Qur'an mengajarkan siswa SD bahwa setiap individu memiliki pedoman moral dalam kehidupan bermasyarakat. Guru dapat menghubungkan nilai "membaca dan belajar" (iqra) dengan pentingnya literasi kewarganegaraan sejak dini.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="journal-card reveal">
+      <div class="journal-top">
+        <div class="journal-date">📖 REFLEKSI 17 RAMADHAN</div>
+        <div class="journal-tags"><span class="jtag">Spiritual</span><span class="jtag">Civic</span></div>
+      </div>
+      <div class="journal-body">
+        Pada malam Nuzulul Qur'an, biasanya diadakan pengajian di masjid. Di kegiatan tersebut ada banyak perbedaan yang bisa dirasakan, dimulai dari perbedaan usia, latar belakang, dan profesi seolah lebur dalam satu spirit keilmuan. Inilah yang disebut civic knowledge dalam praktik nyata: pemahaman bahwa ilmu harus dibagikan dan persatuan dalam keberagaman adalah kekuatan bangsa.
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- PAGE 9: LAILATUL QADAR -->
+<div class="page" data-page="9">
+  <div class="ph">
+    <div class="ph-icon">⭐</div>
+    <div>
+      <div class="ph-title">Lailatul Qadar</div>
+      <div class="ph-sub">Malam Lebih Mulia dari Seribu Bulan</div>
+    </div>
+    <div class="ph-num">09</div>
+  </div>
+  <div class="pb">
+    <div class="slabel">✦ Peristiwa Penting Ramadhan</div>
+    <div class="event-big reveal" onclick="toggleEvent(this)">
+      <div class="event-header">
+        <div class="event-icon-big">✨</div>
+        <div>
+          <div class="event-h-title">Satu Malam yang Mengalahkan Seribu Bulan</div>
+          <div class="event-h-sub">10 Malam Terakhir Ramadhan · Klik untuk refleksi mendalam</div>
+        </div>
+        <div class="event-toggle">▼</div>
+      </div>
+      <div class="event-body">
+        <div class="event-inner">
+          <div class="arabic-verse">لَيْلَةُ الْقَدْرِ خَيْرٌ مِّنْ أَلْفِ شَهْرٍ</div>
+          <p style="font-size:13px;line-height:1.9;color:var(--text);margin-bottom:14px;">
+            Lailatul Qadar adalah malam penuh berkah di sepuluh hari terakhir Ramadhan. Secara sederhana, malam lailatur qadar ini mengajarkan bahwa: <strong>kualitas lebih penting dari kuantitas</strong>. Satu perbuatan baik yang dilakukan dengan sungguh-sungguh, niat yang tulus, dan terus dilakukan akan lebih baik daripada banyak perbuatan yang hanya dilakukan asal-asal tanpa adanya kesungguhan.
+          <div class="pkn-tag">
+            <div class="pkn-tag-label">🏛️ Kaitan dengan PKN SD</div>
+            <div class="pkn-tag-text">Guru dapat mengajarkan nilai Lailatul Qadar kepada siswa SD sebagai pelajaran tentang integritas: satu kebaikan kecil yang dilakukan tulus (membantu teman, tidak membuang sampah sembarangan) lebih berharga dari banyak kebaikan yang dilakukan karena paksaan atau pencitraan.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <blockquote class="reveal">
+      "Lailatul Qadar mengajarkan saya bahwa sebagai calon guru, satu pelajaran yang benar-benar menyentuh hati siswa akan berdampak jauh lebih besar daripada seratus pelajaran yang hanya mengejar target kurikulum."
+    </blockquote>
+  </div>
+</div>
+
+<!-- PAGE 10: TRADISI SOSIAL RAMADHAN -->
+<div class="page" data-page="10">
+  <div class="ph">
+    <div class="ph-icon">🌺</div>
+    <div>
+      <div class="ph-title">Tradisi Sosial Ramadhan</div>
+      <div class="ph-sub">Kearifan Lokal sebagai Sumber Civic Education</div>
+    </div>
+    <div class="ph-num">10</div>
+  </div>
+  <div class="pb">
+    <div class="slabel">✦ Kearifan Lokal Nusantara</div>
+    <div class="accordion reveal" onclick="toggleAcc(this)">
+      <div class="acc-head"><div class="acc-head-left"><div class="acc-icon">🍱</div><div class="acc-title">Berbagi Takjil & Buka Bersama</div></div><div class="acc-arrow">▼</div></div>
+      <div class="acc-body"><div class="acc-body-inner">Tradisi berbagi takjil di Indonesia adalah ekspresi gotong royong yang paling nyata. Siapa pun bisa berpartisipasi — dimulai dari anak kecil hingga lansia, dari yang kaya hingga yang sederhana. Ini mengajarkan civic knowledge tentang kesetaraan dan civic skills tentang berkolaborasi demi kebaikan bersama.</div></div>
+    </div>
+    <div class="accordion reveal" onclick="toggleAcc(this)">
+      <div class="acc-head"><div class="acc-head-left"><div class="acc-icon">💰</div><div class="acc-title">Zakat Fitrah & Keadilan Sosial</div></div><div class="acc-arrow">▼</div></div>
+      <div class="acc-body"><div class="acc-body-inner">Zakat fitrah adalah praktik redistribusi ekonomi yang dilembagakan secara agama. Setiap muslim yang mampu wajib mengeluarkan zakat agar mereka yang kurang mampu juga dapat merayakan Idul Fitri dengan layak. Ini adalah civic knowledge tentang sila ke-5 Pancasila — keadilan sosial bagi seluruh rakyat Indonesia — dalam tindakan nyata.</div></div>
+    </div>
+    <div class="accordion reveal" onclick="toggleAcc(this)">
+      <div class="acc-head"><div class="acc-head-left"><div class="acc-icon">🕌</div><div class="acc-title">Shalat Tarawih Berjamaah</div></div><div class="acc-arrow">▼</div></div>
+      <div class="acc-body"><div class="acc-body-inner">Shalat tarawih berjamaah adalah latihan civic skills yang terstruktur: mengikuti aturan bersama (bermakmum), menghormati pemimpin (imam), berdisiplin dalam barisan, dan merasakan kebersamaan tanpa memandang status sosial. Nilai-nilai inilah yang perlu diajarkan kepada siswa SD.</div></div>
+    </div>
+    <div class="accordion reveal" onclick="toggleAcc(this)">
+      <div class="acc-head"><div class="acc-head-left"><div class="acc-icon">🤗</div><div class="acc-title">Halal Bihalal & Silaturahmi</div></div><div class="acc-arrow">▼</div></div>
+      <div class="acc-body"><div class="acc-body-inner">Tradisi halal bihalal khas Indonesia adalah inovasi budaya dalam mempererat persatuan. Saling memaafkan dan bersilaturahmi mengajarkan civic disposition tentang perdamaian, rendah hati, dan menjaga harmoni sosial — nilai yang sangat relevan dalam kehidupan demokratis Indonesia.</div></div>
+    </div>
+  </div>
+</div>
+
+<!-- PAGE 11: REFLEKSI AKTIVITAS IBADAH -->
+<div class="page" data-page="11">
+  <div class="ph">
+    <div class="ph-icon">🙏</div>
+    <div>
+      <div class="ph-title">Refleksi Aktivitas Ibadah</div>
+      <div class="ph-sub">Dimensi Spiritual yang Membentuk Karakter Kewarganegaraan</div>
+    </div>
+    <div class="ph-num">11</div>
+  </div>
+  <div class="pb">
+    <div class="slabel">✦ Jurnal Tematik</div>
+    <div class="timeline reveal">
+      <div class="tl-item">
+        <div class="tl-dot"></div>
+        <div class="tl-title">Sahur Bersama — Nilai Kebersamaan</div>
+        <div class="tl-text"> Saat di rumah saya bangun pukul 03.30 dan makan sahur bersama keluarga bukan sekadar rutinitas biasa. Pada saat itulah tercipta komunikasi yang hangat di dalam keluarga. Keluarga menjadi tempat pertama kita belajar menjadi anggota masyarakat yang baik. Di sana kita belajar untuk saling mengingatkan, berbagi, dan saling menjaga satu sama lain. Nilai-nilai tersebut menjadi pelajaran awal tentang hidup bersama dalam masyarakat.</div>
+      <div class="tl-item">
+        <div class="tl-dot"></div>
+        <div class="tl-title">Tadarus Al-Qur'an — Budaya Literasi</div>
+        <div class="tl-text">Tadarus adalah latihan literasi yang konsisten — membaca, memahami, dan merefleksikan teks. Dalam konteks PKN, ini melatih civic knowledge tentang pentingnya literasi kewarganegaraan: warga negara yang cerdas membutuhkan kemampuan membaca situasi sosial dan memahami nilai-nilai yang hidup di masyarakat.</div>
+      <div class="tl-item">
+        <div class="tl-dot"></div>
+        <div class="tl-title">Puasa Seharian — Manajemen Diri</div>
+        <div class="tl-text">Menahan lapar, haus, dan emosi selama kurang lebih 13 jam adalah latihan mengendalikan diri yang sangat baik. Dari sini kita belajar untuk mengontrol diri, bersabar, dan menahan keinginan demi tujuan yang lebih baik. Sikap-sikap ini penting dimiliki oleh setiap warga negara dalam kehidupan bermasyarakat.</div>
+      <div class="tl-item">
+        <div class="tl-dot"></div>
+        <div class="tl-title">I'tikaf — Refleksi & Kontemplasi</div>
+        <div class="tl-text">I’tikaf mengajarkan kita untuk merenung dan berpikir dengan tenang sebelum bertindak. Hal ini penting, terutama di zaman sekarang ketika informasi menyebar dengan sangat cepat. Warga negara yang mampu berpikir jernih dan tidak mudah bereaksi secara berlebihan sangat penting bagi kehidupan demokrasi.</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- PAGE 12: JURNAL HARIAN MINGGU 1 & 2 -->
+<div class="page" data-page="12">
+  <div class="ph">
+    <div class="ph-icon">✍️</div>
+    <div>
+      <div class="ph-title">Jurnal Harian Ramadhan</div>
+      <div class="ph-sub">Minggu Pertama & Kedua — Adaptasi dan Penguatan</div>
+    </div>
+    <div class="ph-num">12</div>
+  </div>
+  <div class="pb">
+    <div class="slabel">✦ Refleksi Pribadi</div>
+    <div class="journal-card reveal">
+      <div class="journal-top">
+        <div class="journal-date">📅 MINGGU PERTAMA · 1-7 RAMADHAN</div>
+        <div class="journal-tags"><span class="jtag">Adaptasi</span><span class="jtag">Disiplin</span></div>
+      </div>
+      <div class="journal-body">
+        Pada pekan pertama Ramadhan, tubuh dan pikiran mulai menyesuaikan diri dengan kebiasaan baru. Saya merasakan bahwa menahan diri itu tidak mudah, bukan hanya menahan lapar dan haus, tetapi juga menahan diri dari mengeluh dan berbicara yang tidak perlu. Setiap hari menjadi latihan untuk belajar disiplin.</div>
+    </div>
+    <div class="journal-card reveal">
+      <div class="journal-top">
+        <div class="journal-date">📅 MINGGU KEDUA · 8-14 RAMADHAN</div>
+        <div class="journal-tags"><span class="jtag">Empati</span><span class="jtag">Sosial</span></div>
+      </div>
+      <div class="journal-body">
+        Memasuki pekan kedua, saya mulai merasakan bahwa Ramadhan bukan lagi terasa berat, tetapi justru menjadi waktu yang menyenangkan dan penuh makna. Salah satu pengalaman yang paling berkesan adalah ketika saya dan teman-teman sedang dalam perjalanan ke Sukabumi. Saat waktu berbuka puasa tiba, kami masih berada di dalam angkot. Akhirnya kami berbuka puasa bersama secara sederhana di dalam angkot tersebut. Meskipun hanya dengan makanan dan minuman seadanya, kebersamaan itu terasa sangat hangat dan menyenangkan. Pengalaman itu membuat saya menyadari bahwa kebersamaan dan rasa syukur membuat momen sederhana menjadi sangat berkesan. </div>
+    </div>
+    <div class="sticky reveal" style="--r:1.2deg">
+      💭 <strong>Insight Civic:</strong> Ramadhan mengajarkan empati kepada sesama. Empati bukan hanya sekadar perasaan, tetapi juga sikap yang ditunjukkan melalui tindakan nyata, seperti saling berbagi, saling memahami keadaan, dan menghargai kebersamaan dengan orang lain.</div>
+  </div>
+</div>
+
+<!-- PAGE 13: JURNAL MINGGU 3 & 4 -->
+<div class="page" data-page="13">
+  <div class="ph">
+    <div class="ph-icon">🌟</div>
+    <div>
+      <div class="ph-title">Jurnal Harian Ramadhan</div>
+      <div class="ph-sub">Minggu Ketiga & Keempat — Pendalaman dan Puncak</div>
+    </div>
+    <div class="ph-num">13</div>
+  </div>
+  <div class="pb">
+    <div class="slabel">✦ Refleksi Personal</div>
+    <div class="journal-card reveal">
+      <div class="journal-top">
+        <div class="journal-date">📅 MINGGU KETIGA · 15-21 RAMADHAN</div>
+        <div class="journal-tags"><span class="jtag">Nuzulul Qur'an</span><span class="jtag">Ilmu</span></div>
+      </div>
+      <div class="journal-body">
+        Pada pekan ketiga Ramadhan, ada momen yang sangat berkesan yaitu peringatan Nuzulul Qur’an. Saat menonton sebuah video pengajian, ustadz menjelaskan bahwa wahyu pertama yaitu “Iqra” yang berarti “bacalah”, mengajarkan kita untuk selalu belajar dan mencari ilmu. Sebagai calon guru, saya jadi merenung. Saya bertanya pada diri sendiri apakah saya sudah mampu menciptakan suasana belajar yang membuat siswa semangat untuk belajar. Pertanyaan ini membuat saya semakin termotivasi untuk terus belajar dan menjadi guru yang bisa menginspirasi siswa di masa depan.
+      </div>
+    </div>
+    <div class="journal-card reveal">
+      <div class="journal-top">
+        <div class="journal-date">📅 MINGGU KEEMPAT · 22-30 RAMADHAN</div>
+        <div class="journal-tags"><span class="jtag">Lailatul Qadar</span><span class="jtag">Puncak</span></div>
+      </div>
+      <div class="journal-body">
+        Pada pekan keempat Ramadhan, saya sedang mengalami haid sehingga tidak bisa menjalankan beberapa ibadah seperti biasanya. Meskipun begitu, saya tetap berusaha untuk mendapatkan pahala dengan cara lain, seperti memperbanyak zikir, membantu orang tua di rumah, dan melakukan kegiatan baik lainnya. Setelah masa haid selesai, saya kembali melanjutkan aktivitas ibadah seperti salat tarawih berjamaah di masjid dan tadarus Al-Qur’an bersama. Dari pengalaman ini, saya belajar bahwa Ramadhan tidak hanya tentang ibadah tertentu saja, tetapi juga tentang bagaimana kita tetap berusaha melakukan kebaikan dalam kondisi apa pun. Pengalaman ini juga membuat saya lebih menghargai setiap kesempatan untuk beribadah dan melakukan hal-hal yang bermanfaat.</div>
+    </div>
+    <div class="activity-box reveal">
+      <div class="activity-title">📊 Nilai yang Dipetik dari Ramadhan Ini</div>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;">
+        <span style="background:var(--green);color:var(--gold-l);padding:6px 14px;border-radius:20px;font-size:12px;font-weight:700;">Disiplin ✓</span>
+        <span style="background:var(--green);color:var(--gold-l);padding:6px 14px;border-radius:20px;font-size:12px;font-weight:700;">Empati ✓</span>
+        <span style="background:var(--green);color:var(--gold-l);padding:6px 14px;border-radius:20px;font-size:12px;font-weight:700;">Toleransi ✓</span>
+        <span style="background:var(--green);color:var(--gold-l);padding:6px 14px;border-radius:20px;font-size:12px;font-weight:700;">Gotong Royong ✓</span>
+        <span style="background:var(--green);color:var(--gold-l);padding:6px 14px;border-radius:20px;font-size:12px;font-weight:700;">Kesabaran ✓</span>
+        <span style="background:var(--green);color:var(--gold-l);padding:6px 14px;border-radius:20px;font-size:12px;font-weight:700;">Kejujuran ✓</span>
+        <span style="background:var(--green);color:var(--gold-l);padding:6px 14px;border-radius:20px;font-size:12px;font-weight:700;">Keikhlasan ✓</span>
+        <span style="background:var(--green);color:var(--gold-l);padding:6px 14px;border-radius:20px;font-size:12px;font-weight:700;">Tanggung Jawab ✓</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- PAGE 14: PROFIL PENULIS -->
+<div class="page" data-page="14">
+  <div class="ph">
+    <div class="ph-icon">👤</div>
+    <div>
+      <div class="ph-title">Profil Penulis</div>
+      <div class="ph-sub">Mengenal Lebih Dekat Penyusun Jurnal Ini</div>
+    </div>
+    <div class="ph-num">14</div>
+  </div>
+  <div class="pb">
+    <div class="slabel">✦ Tentang Saya</div>
+
+    <!-- FOTO + NAMA -->
+    <!-- FOTO + NAMA -->
+<div class="reveal" style="display:flex;flex-direction:column;align-items:center;text-align:center;margin-bottom:28px;">
+
+<div style="position:relative;margin-bottom:16px;">
+
+<div id="foto-wrap"
+style="width:130px;height:130px;border-radius:50%;background:linear-gradient(135deg,var(--green),var(--green-m));border:4px solid var(--gold);box-shadow:0 8px 30px rgba(201,168,76,.35);display:flex;align-items:center;justify-content:center;overflow:hidden;cursor:pointer;transition:transform .3s,box-shadow .3s;"
+onmouseenter="this.style.transform='scale(1.05)'"
+onmouseleave="this.style.transform=''"
+onclick="document.getElementById('uploadFoto').click()">
+
+<img id="WhatsApp Image 2026-03-14 at 21.50.51.jpeg"
+src="WhatsApp Image 2026-03-14 at 21.50.51.jpeg"
+alt="Foto Penulis"
+style="width:100%;height:100%;object-fit:cover;">
+
+</div>
+
+<div style="position:absolute;bottom:4px;right:4px;width:32px;height:32px;border-radius:50%;background:var(--gold);border:3px solid var(--cream);display:flex;align-items:center;justify-content:center;font-size:14px;cursor:pointer;"
+onclick="document.getElementById('uploadFoto').click()">📷</div>
+
+</div>
+
+<input type="file" id="WhatsApp Image 2026-03-14 at 21.50.51.jpeg" accept="WhatsApp Image 2026-03-14 at 21.50.51.jpeg*" style="display:none;" onchange="uploadFoto(this)">
+
+<div style="font-family:'Cinzel',serif;font-size:22px;font-weight:700;color:var(--green);margin-bottom:4px;">
+Nina Kurniawati
+</div>
+
+<div style="font-size:13px;color:var(--brown-l);font-weight:600;letter-spacing:1px;margin-bottom:8px;">
+NIM: 2402625
+</div>
+
+<div style="display:inline-block;background:linear-gradient(135deg,var(--green),var(--green-m));color:var(--gold-l);font-size:11px;font-weight:800;letter-spacing:1.5px;text-transform:uppercase;padding:5px 16px;border-radius:20px;">
+🎓 Mahasiswa Pendidikan Guru Sekolah Dasar
+</div>
+
+</div>
+
+    <!-- IDENTITAS AKADEMIK -->
+    <div class="reveal" style="background:white;border-radius:14px;border:1px solid var(--cream2);overflow:hidden;margin-bottom:20px;">
+      <div style="background:linear-gradient(135deg,var(--green),var(--green-m));padding:12px 20px;">
+        <div style="font-family:'Cinzel',serif;font-size:14px;color:white;font-weight:600;">📋 Identitas Akademik</div>
+      </div>
+
+      <div style="display:flex;border-bottom:1px solid var(--cream2);padding:12px 20px;gap:12px;align-items:center;">
+        <span style="font-size:18px;">🏛️</span>
+        <div>
+          <div style="font-size:10px;color:#aaa;font-weight:700;letter-spacing:1px;text-transform:uppercase;">Universitas</div>
+          <div style="font-size:14px;font-weight:600;color:var(--text);">Universitas Pendidikan Indonesia <!-- GANTI jika perlu --></div>
+        </div>
+      </div>
+
+      <div style="display:flex;border-bottom:1px solid var(--cream2);padding:12px 20px;gap:12px;align-items:center;">
+        <span style="font-size:18px;">📚</span>
+        <div>
+          <div style="font-size:10px;color:#aaa;font-weight:700;letter-spacing:1px;text-transform:uppercase;">Program Studi</div>
+          <div style="font-size:14px;font-weight:600;color:var(--text);">Pendidikan Guru Sekolah Dasar (PGSD) <!-- GANTI jika perlu --></div>
+        </div>
+      </div>
+
+      <div style="display:flex;border-bottom:1px solid var(--cream2);padding:12px 20px;gap:12px;align-items:center;">
+        <span style="font-size:18px;">📖</span>
+        <div>
+          <div style="font-size:10px;color:#aaa;font-weight:700;letter-spacing:1px;text-transform:uppercase;">Mata Kuliah</div>
+          <div style="font-size:14px;font-weight:600;color:var(--text);">Pendidikan PKN di SD</div>
+        </div>
+      </div>
+
+      <div style="display:flex;border-bottom:1px solid var(--cream2);padding:12px 20px;gap:12px;align-items:center;">
+        <span style="font-size:18px;">👩‍🏫</span>
+        <div>
+          <div style="font-size:10px;color:#aaa;font-weight:700;letter-spacing:1px;text-transform:uppercase;">Dosen Pengampu</div>
+          <div style="font-size:14px;font-weight:600;color:var(--text);">Dr. Nurdinah Hanifah, M.Pd. <!-- GANTI nama dosen --></div>
+        </div>
+      </div>
+
+      <div style="display:flex;border-bottom:1px solid var(--cream2);padding:12px 20px;gap:12px;align-items:center;">
+        <span style="font-size:18px;">📅</span>
+        <div>
+          <div style="font-size:10px;color:#aaa;font-weight:700;letter-spacing:1px;text-transform:uppercase;">Tahun Akademik</div>
+          <div style="font-size:14px;font-weight:600;color:var(--text);">2026 <!-- GANTI jika perlu --></div>
+        </div>
+      </div>
+
+      <div style="display:flex;padding:12px 20px;gap:12px;align-items:center;">
+        <span style="font-size:18px;">📍</span>
+        <div>
+          <div style="font-size:10px;color:#aaa;font-weight:700;letter-spacing:1px;text-transform:uppercase;">Asal Daerah</div>
+          <div style="font-size:14px;font-weight:600;color:var(--text);">Kabupaten Kuningan, Jawa Barat <!-- GANTI kota asal --></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- MOTTO -->
+    <div class="reveal" style="background:linear-gradient(135deg,var(--green),var(--green-m));border-radius:14px;padding:20px 24px;color:white;text-align:center;">
+      <div style="font-size:11px;color:var(--gold-l);font-weight:800;letter-spacing:2px;text-transform:uppercase;margin-bottom:10px;">✦ Motto Hidup Saya</div>
+      <div style="font-family:'Lora',serif;font-size:16px;font-style:italic;line-height:1.8;color:rgba(255,255,255,.9);">
+        "Kejarlah keinginanmu walaupun beribu halangan yang menghalangi."
+        <!-- GANTI dengan motto favoritmu -->
+      </div>
+    </div>
+      </div>
+  </div>
+</div>
+
+<!-- PAGE 15: REFLEKSI PENUTUP -->
+<div class="page" data-page="15">
+  <div class="closing">
+    <div class="closing-moon-big"></div>
+    <div class="closing-ar">رَبَّنَا تَقَبَّلْ مِنَّا إِنَّكَ أَنتَ السَّمِيعُ الْعَلِيمُ</div>
+    <div class="ph-num" style="position:static;display:inline-block;margin-bottom:16px;">15</div>
+    <div class="closing-title">Refleksi Penutup</div>
+    <div class="closing-text">
+      Ramadhan 1446 H telah mengajarkan saya bahwa menjadi warga negara yang baik bukan sekadar menghafal Pancasila dan UUD 1945 — melainkan tentang menghayati setiap nilainya dalam tindakan nyata sehari-hari. Gotong royong bukan kata-kata, tetapi takjil yang dibagikan. Keadilan sosial bukan abstraksi, tetapi zakat yang ditunaikan. Toleransi bukan slogan, tetapi senyum yang diberikan kepada tetangga yang berbeda keyakinan.
+    </div>
+    <div class="value-wheel" style="max-width:420px;margin:0 auto 28px;">
+      <div class="vw-item" onclick="spark(event)"><div class="vw-icon">🌱</div>Disiplin</div>
+      <div class="vw-item" onclick="spark(event)"><div class="vw-icon">❤️</div>Empati</div>
+      <div class="vw-item" onclick="spark(event)"><div class="vw-icon">🤲</div>Toleransi</div>
+      <div class="vw-item" onclick="spark(event)"><div class="vw-icon">⚡</div>Tanggung<br>Jawab</div>
+    </div>
+    <div style="background:rgba(255,255,255,.07);border:1px solid rgba(201,168,76,.3);border-radius:14px;padding:22px 28px;max-width:520px;margin:0 auto 24px;text-align:left;">
+      <div style="font-size:11px;color:var(--gold-l);font-weight:800;letter-spacing:2px;text-transform:uppercase;margin-bottom:10px;">Harapan ke Depan sebagai Calon Guru</div>
+      <ul style="font-family:'Lora',serif;font-size:14px;line-height:2;color:rgba(255,255,255,.8);padding-left:20px;">
+        <li>Menghadirkan pembelajaran PKN yang kontekstual dan relevan dengan kehidupan nyata siswa</li>
+        <li>Menjadi teladan civic disposition — bukan hanya mengajarkan, tetapi menghidupkan nilai-nilai kewarganegaraan</li>
+        <li>Terus merefleksikan diri sebagai pendidik yang bertanggung jawab terhadap pembentukan generasi penerus bangsa</li>
+      </ul>
+    </div>
+    <div style="color:rgba(255,255,255,.3);font-family:'Cinzel',serif;letter-spacing:4px;font-size:12px;">
+      ✦ SELESAI — مع السلامة ✦
+    </div>
+  </div>
+</div>
+
+</div><!-- end pages-wrap -->
+</div><!-- end scene -->
+
+<!-- PAGE NAV -->
+<div id="page-nav">
+  <button class="nav-btn" onclick="scrollToPage(-1)">◀</button>
+  <div id="page-indicator">1 / 15</div>
+  <button class="nav-btn" onclick="scrollToPage(1)">▶</button>
+</div>
+
+<!-- POPUP -->
+<div id="popup-overlay" onclick="if(event.target===this)closePopup()">
+  <div id="popup-box">
+    <button class="popup-close" onclick="closePopup()">✕</button>
+    <div id="popup-content"></div>
+  </div>
+</div>
+
+<script>
+/* ===== CURSOR ===== */
+const cur = document.getElementById('cursor');
+const dot = document.getElementById('cursor-dot');
+document.addEventListener('mousemove', e => {
+  cur.style.left = e.clientX+'px'; cur.style.top = e.clientY+'px';
+  dot.style.left = e.clientX+'px'; dot.style.top = e.clientY+'px';
+});
+document.addEventListener('mousedown', () => cur.style.transform='translate(-50%,-50%) scale(.6)');
+document.addEventListener('mouseup', () => cur.style.transform='translate(-50%,-50%) scale(1)');
+
+/* ===== STARS ===== */
+const sf = document.getElementById('starfield');
+for(let i=0;i<120;i++){
+  const s = document.createElement('div'); s.className='star';
+  const sz = Math.random()>.7?3:1.5;
+  s.style.cssText=`left:${Math.random()*100}%;top:${Math.random()*100}%;width:${sz}px;height:${sz}px;--d:${2+Math.random()*5}s;--delay:${Math.random()*6}s;--op:${.4+Math.random()*.6}`;
+  sf.appendChild(s);
+}
+
+/* ===== LOADER ===== */
+setTimeout(()=>{
+  document.getElementById('loader').classList.add('gone');
+}, 2200);
+
+/* ===== OPEN BOOK ===== */
+let bookOpened = false;
+function openBook(){
+  if(bookOpened)return;
+  bookOpened=true;
+  const cover = document.getElementById('bookCover');
+  const wrap = document.getElementById('book-cover-wrap');
+  const pages = document.getElementById('pages-wrap');
+  const nav = document.getElementById('page-nav');
+  cover.classList.add('opening');
+  spark({clientX:window.innerWidth/2,clientY:window.innerHeight/2});
+  setTimeout(()=>{
+    wrap.classList.add('open');
+    pages.style.display='block';
+    setTimeout(()=>{pages.style.opacity='1';},50);
+    nav.classList.add('visible');
+    initScrollObserver();
+  }, 1000);
+}
+
+/* ===== SCROLL OBSERVER ===== */
+function initScrollObserver(){
+  const pages = document.querySelectorAll('.page');
+  const reveals = document.querySelectorAll('.reveal');
+  const obs = new IntersectionObserver(entries=>{
+    entries.forEach(e=>{
+      if(e.isIntersecting){e.target.classList.add('in-view','visible');}
+    });
+  },{threshold:.12});
+  pages.forEach(p=>obs.observe(p));
+  reveals.forEach(r=>obs.observe(r));
+}
+
+/* ===== SCROLL PROGRESS & PAGE INDICATOR ===== */
+window.addEventListener('scroll',()=>{
+  const max = document.documentElement.scrollHeight - window.innerHeight;
+  document.getElementById('progress-bar').style.width=(window.scrollY/max*100)+'%';
+  updatePageIndicator();
+});
+
+function updatePageIndicator(){
+  const pages = document.querySelectorAll('.page');
+  let current=1;
+  pages.forEach((p,i)=>{
+    const rect = p.getBoundingClientRect();
+    if(rect.top < window.innerHeight*.5) current=i+1;
+  });
+  document.getElementById('page-indicator').textContent=current+' / 15';
+}
+
+function scrollToPage(dir){
+  const pages = document.querySelectorAll('.page');
+  let current=0;
+  pages.forEach((p,i)=>{
+    const rect=p.getBoundingClientRect();
+    if(rect.top < window.innerHeight*.5) current=i;
+  });
+  const next = Math.max(0,Math.min(14,current+dir));
+  pages[next].scrollIntoView({behavior:'smooth',block:'start'});
+}
+
+/* ===== ACCORDION ===== */
+function toggleAcc(el){
+  el.classList.toggle('open');
+  const body = el.querySelector('.acc-body');
+  body.style.maxHeight = el.classList.contains('open') ? body.scrollHeight+'px' : '0';
+}
+
+/* ===== PULL TAB ===== */
+function togglePullTab(el){
+  el.classList.toggle('open');
+  const content = el.querySelector('.pull-tab-content');
+  content.style.maxHeight = el.classList.contains('open') ? content.scrollHeight+'px' : '0';
+}
+
+/* ===== EVENT EXPAND ===== */
+function toggleEvent(el){
+  el.classList.toggle('expanded');
+}
+
+/* ===== CHECKLIST ===== */
+function toggleCheck(el){
+  el.classList.toggle('checked');
+  const total = document.querySelectorAll('.check-item').length;
+  const checked = document.querySelectorAll('.check-item.checked').length;
+  const score = document.getElementById('checkScore');
+  if(score) score.textContent='Tercentang: '+checked+' / '+total;
+}
+
+/* ===== POPUP DATA ===== */
+const popupData = {
+  disiplin:{title:'⏰ Disiplin',body:'Puasa melatih disiplin tingkat tinggi: bangun sahur tepat waktu, menjaga shalat lima waktu, tidak menunda-nunda kewajiban. Dalam konteks kewarganegaraan, disiplin adalah pondasi dari kepatuhan terhadap hukum dan aturan bersama — sebuah civic disposition esensial yang perlu dimiliki setiap warga negara Indonesia.'},
+  empati:{title:'❤️ Empati',body:'Merasakan lapar dan dahaga secara langsung membuat kita lebih mudah berempati terhadap mereka yang kekurangan setiap harinya. Ramadhan secara psikologis melatih kemampuan perspective-taking — kemampuan menempatkan diri di posisi orang lain. Ini adalah keterampilan sosial kritis dalam demokrasi.'},
+  jujur:{title:'✨ Kejujuran',body:'Puasa adalah ibadah paling privat — tidak ada yang tahu apakah seseorang benar-benar berpuasa kecuali dirinya dan Allah. Ini melatih kejujuran intrinsik yang tidak bergantung pada pengawasan eksternal. Warga negara yang jujur bahkan ketika tidak diawasi adalah aset terbesar demokrasi.'},
+  tanggungjawab:{title:'🛡️ Tanggung Jawab',body:'Memilih untuk menahan diri selama berpuasa adalah keputusan sadar yang dilandasi tanggung jawab — kepada Allah, kepada diri sendiri, dan kepada komunitas yang ikut menjaga suasana Ramadhan. Civic disposition tanggung jawab ini adalah inti dari kewarganegaraan aktif (active citizenship).'},
+  sabar:{title:'🌊 Kesabaran',body:'Menahan amarah saat lapar adalah tantangan yang tidak ringan. Namun justru di sinilah Ramadhan menempa kesabaran menjadi otot yang kuat. Dalam kehidupan berbangsa, kesabaran adalah kualitas yang sangat dibutuhkan: dalam menunggu antrian, dalam diskusi publik, dalam menghadapi perbedaan pendapat.'},
+  ikhlas:{title:'🌸 Keikhlasan',body:'Beribadah dan berbagi tanpa mengharapkan pujian atau balasan materi adalah latihan keikhlasan yang luar biasa. Civic disposition ini, jika diterapkan dalam kehidupan bermasyarakat, melahirkan warga negara yang melayani bukan karena sorotan kamera, melainkan karena cinta kepada sesama.'},
+  ck:{title:'📖 Civic Knowledge — Detail',body:'<strong>Civic Knowledge dalam Ramadhan mencakup:</strong><br><br>• <strong>Pemahaman Keadilan Sosial:</strong> Zakat sebagai mekanisme redistribusi kekayaan yang dilembagakan agama<br><br>• <strong>Keberagaman Indonesia:</strong> Tradisi Ramadhan yang berbeda di setiap daerah (Dugderan di Semarang, Meugang di Aceh, dsb)<br><br>• <strong>Hak & Kewajiban:</strong> Setiap muslim wajib zakat sekaligus berhak menerima manfaat dari zakat komunitas<br><br>• <strong>Pancasila dalam Praktik:</strong> Sila ke-1 (Ketuhanan), ke-2 (Kemanusiaan), ke-3 (Persatuan), dan ke-5 (Keadilan Sosial) semuanya hidup dalam tradisi Ramadhan'},
+  cs:{title:'🤝 Civic Skills — Detail',body:'<strong>Civic Skills yang Dilatih selama Ramadhan:</strong><br><br>• <strong>Gotong Royong:</strong> Berbagi takjil, mempersiapkan buka bersama, distribusi zakat<br><br>• <strong>Toleransi Aktif:</strong> Menghormati yang tidak berpuasa, menjaga lingkungan nyaman untuk semua<br><br>• <strong>Komunikasi Santun:</strong> Tradisi silaturahmi, ucapan selamat, permintaan maaf<br><br>• <strong>Partisipasi Sipil:</strong> Terlibat aktif dalam kegiatan sosial masjid dan komunitas<br><br>• <strong>Kepemimpinan:</strong> Mengorganisasi kegiatan Ramadhan di lingkungan'},
+  cd:{title:'💎 Civic Disposition — Detail',body:'<strong>Watak Kewarganegaraan yang Dibentuk Ramadhan:</strong><br><br>• <strong>Empati:</strong> Merasakan lapar bersama orang yang kurang mampu<br><br>• <strong>Disiplin:</strong> Konsistensi ibadah selama 30 hari tanpa tergoda<br><br>• <strong>Kejujuran:</strong> Puasa sebagai ibadah yang paling personal dan privat<br><br>• <strong>Tanggung Jawab:</strong> Menjalankan kewajiban sosial (zakat, berbagi)<br><br>• <strong>Keikhlasan:</strong> Beramal tanpa mengharap pujian atau balasan'},
+};
+
+function showPopup(key){
+  const d = popupData[key];
+  if(!d) return;
+  document.getElementById('popup-content').innerHTML=`
+    <div style="padding:28px 32px 24px;">
+      <div style="font-family:'Cinzel',serif;font-size:20px;color:var(--green);font-weight:700;margin-bottom:16px;padding-right:32px;">${d.title}</div>
+      <div style="font-size:14px;line-height:1.9;color:var(--text);">${d.body}</div>
+    </div>`;
+  document.getElementById('popup-overlay').classList.add('show');
+}
+function closePopup(){
+  document.getElementById('popup-overlay').classList.remove('show');
+}
+
+/* ===== SPARKS / FIREWORKS ===== */
+function spark(e){
+  const colors=['#C9A84C','#52C48A','#ffffff','#F0D080','#FF6B35'];
+  for(let i=0;i<16;i++){
+    const s = document.createElement('div'); s.className='spark';
+    const angle = (i/16)*Math.PI*2;
+    const dist = 40+Math.random()*80;
+    s.style.cssText=`left:${e.clientX}px;top:${e.clientY}px;background:${colors[Math.floor(Math.random()*colors.length)]};--tx:${Math.cos(angle)*dist}px;--ty:${Math.sin(angle)*dist}px;--dur:${.5+Math.random()*.5}s;`;
+    document.body.appendChild(s);
+    setTimeout(()=>s.remove(), 1000);
+  }
+}
+document.addEventListener('dblclick', spark);
+</script>
+</body>
+</html>
